@@ -1,0 +1,43 @@
+"""CNN backbone (feature extractor) and a replaceable classification head."""
+from __future__ import annotations
+
+import torch
+from torch import nn
+
+
+class Backbone(nn.Module):
+    """16x16x1 -> 64-d embedding.
+
+    conv(32) -> conv(32) -> pool -> conv(64) -> conv(64) -> pool -> global average pool
+    """
+
+    def __init__(self, width: int = 32, embed_dim: int = 64):
+        super().__init__()
+
+        def block(c_in, c_out):
+            return nn.Sequential(
+                nn.Conv2d(c_in, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
+                nn.Conv2d(c_out, c_out, 3, padding=1, bias=False), nn.BatchNorm2d(c_out), nn.ReLU(inplace=True),
+                nn.MaxPool2d(2))
+
+        self.blocks = nn.Sequential(block(1, width), block(width, 2 * width))
+        self.proj = nn.Sequential(nn.Linear(2 * width, embed_dim), nn.ReLU(inplace=True))
+        self.embed_dim = embed_dim
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.proj(self.blocks(x).mean(dim=(2, 3)))
+
+
+class Classifier(nn.Module):
+    def __init__(self, n_classes: int, backbone: Backbone | None = None, dropout: float = 0.3):
+        super().__init__()
+        self.backbone = backbone or Backbone()
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(self.backbone.embed_dim, n_classes))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.head(self.backbone(x))
+
+    @torch.no_grad()
+    def embed(self, x: torch.Tensor, batch: int = 512) -> torch.Tensor:
+        self.eval()
+        return torch.cat([self.backbone(x[i:i + batch]) for i in range(0, len(x), batch)])
