@@ -59,3 +59,20 @@ def test_short_training_learns(digits):
     assert len(history) == 3
     assert {"train_loss", "val_loss", "val_acc", "lr"} <= set(history[0])
     assert accuracy(m, x[te], y[te]) > 0.6
+
+
+def test_feature_extraction_and_probes():
+    from imgfeat.features import extract, knn_accuracy, linear_probe, nearest, separation
+
+    bb = Backbone()
+    x = torch.randn(40, 1, 16, 16)
+    assert extract(bb, x).shape == (40, 256)
+    assert extract(bb, x, layer="embedding").shape == (40, 64)
+
+    rng = np.random.default_rng(0)
+    y = np.repeat([0, 1], 50)
+    z = rng.normal(size=(100, 8)) + y[:, None] * 4
+    assert linear_probe(z[::2], y[::2], z[1::2], y[1::2]) == 1.0
+    assert knn_accuracy(z[::2], y[::2], z[1::2], y[1::2]) == 1.0
+    assert separation(z, y) > 0.3
+    assert nearest(z[:1], z, k=1)[0, 0] == 0

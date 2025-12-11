@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 
@@ -26,6 +27,12 @@ class Backbone(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.proj(self.blocks(x).mean(dim=(2, 3)))
+
+    def features(self, x: torch.Tensor, grid: int = 2) -> torch.Tensor:
+        """Mid-level features for transfer: the last conv block's map average-pooled
+        to grid x grid (64 x 2 x 2 = 256-d by default). They keep coarse spatial layout
+        and are less tied to the training classes than the projected embedding."""
+        return F.adaptive_avg_pool2d(self.blocks(x), grid).flatten(1)
 
 
 class Classifier(nn.Module):
