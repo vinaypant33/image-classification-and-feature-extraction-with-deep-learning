@@ -71,7 +71,9 @@ def test_feature_extraction_and_probes():
 
     rng = np.random.default_rng(0)
     y = np.repeat([0, 1], 50)
-    z = rng.normal(size=(100, 8)) + y[:, None] * 4
+    # kNN compares directions (cosine), so the classes differ in direction, not just offset
+    centers = np.array([[4.0, 0, 0, 0, 0, 0, 0, 0], [0, 4.0, 0, 0, 0, 0, 0, 0]])
+    z = rng.normal(size=(100, 8)) + centers[y]
     assert linear_probe(z[::2], y[::2], z[1::2], y[1::2]) == 1.0
     assert knn_accuracy(z[::2], y[::2], z[1::2], y[1::2]) == 1.0
     assert separation(z, y) > 0.3
