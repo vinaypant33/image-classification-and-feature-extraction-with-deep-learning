@@ -36,12 +36,29 @@ class Backbone(nn.Module):
 
 
 class Classifier(nn.Module):
-    def __init__(self, n_classes: int, backbone: Backbone | None = None, dropout: float = 0.3):
+    """Backbone + linear head.
+
+    head_input="embedding" puts the head on the 64-d projected embedding (used
+    when training from scratch); "conv" puts it on the 256-d pooled conv features
+    (used for fine-tuning a pretrained backbone, whose embedding is shaped by the
+    old classes).
+    """
+
+    def __init__(self, n_classes: int, backbone: Backbone | None = None, dropout: float = 0.3,
+                 head_input: str = "embedding", grid: int = 2):
         super().__init__()
         self.backbone = backbone or Backbone()
-        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(self.backbone.embed_dim, n_classes))
+        self.head_input = head_input
+        self.grid = grid
+        if head_input == "conv":
+            in_dim = self.backbone.blocks[-1][3].out_channels * grid * grid
+        else:
+            in_dim = self.backbone.embed_dim
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(in_dim, n_classes))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.head_input == "conv":
+            return self.head(self.backbone.features(x, self.grid))
         return self.head(self.backbone(x))
 
     @torch.no_grad()

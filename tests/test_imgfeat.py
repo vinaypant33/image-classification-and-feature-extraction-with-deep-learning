@@ -78,3 +78,4 @@ def test_feature_extraction_and_probes():
     assert knn_accuracy(z[::2], y[::2], z[1::2], y[1::2]) == 1.0
     assert separation(z, y) > 0.3
     assert nearest(z[:1], z, k=1)[0, 0] == 0
+
