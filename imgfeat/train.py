@@ -31,7 +31,9 @@ def fit(model: nn.Module, x_tr: torch.Tensor, y_tr, x_va: torch.Tensor, y_va, ep
     """Train in place; restore the weights with the lowest validation loss."""
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    y_tr_t, y_va_t = torch.as_tensor(y_tr), torch.as_tensor(y_va)
+    # labels as int64 whatever the caller passed (numpy ints are int32 on Windows)
+    y_tr_t = torch.as_tensor(np.asarray(y_tr), dtype=torch.long)
+    y_va_t = torch.as_tensor(np.asarray(y_va), dtype=torch.long)
     opt = torch.optim.AdamW(params if params is not None else model.parameters(), lr=lr,
                             weight_decay=weight_decay)
     sched = torch.optim.lr_scheduler.OneCycleLR(

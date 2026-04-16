@@ -79,3 +79,16 @@ def test_feature_extraction_and_probes():
     assert separation(z, y) > 0.3
     assert nearest(z[:1], z, k=1)[0, 0] == 0
 
+
+def test_conv_head_and_finetune_keep_the_source_backbone():
+    from imgfeat.transfer import finetune
+
+    bb = Backbone()
+    m = Classifier(5, bb, head_input="conv")
+    assert m(torch.zeros(2, 1, 16, 16)).shape == (2, 5)
+    before = [p.clone() for p in bb.parameters()]
+    x = torch.randn(20, 1, 16, 16)
+    y = np.repeat(np.arange(5), 4)
+    tuned = finetune(bb, x, y, x, y, 5, head_epochs=1, full_epochs=1)
+    assert tuned.backbone is not bb
+    assert all(torch.equal(a, b) for a, b in zip(before, bb.parameters()))
