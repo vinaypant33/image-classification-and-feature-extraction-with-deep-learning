@@ -1,4 +1,4 @@
-"""Command line: python -m imgfeat {train,evaluate,features,transfer} ..."""
+"""Command line: python -m imgfeat {train,evaluate,features,transfer,experiment} ..."""
 from __future__ import annotations
 
 import argparse
@@ -39,6 +39,9 @@ def main(argv=None) -> int:
     tr = sub.add_parser("transfer", help="pretrain on digits 0-4, adapt to 5-9 with few labels")
     tr.add_argument("--per-class", type=int, nargs="+", default=[5, 10])
     tr.add_argument("--seed", type=int, default=0)
+
+    x_ = sub.add_parser("experiment", help="transfer comparison over label budgets and seeds")
+    x_.add_argument("--write", action="store_true", help="write docs/results.md")
 
     args = p.parse_args(argv)
     X, y = load()
@@ -98,6 +101,17 @@ def main(argv=None) -> int:
         for k in args.per_class:
             r = compare(backbone, k, seed=args.seed)
             print(f"{k:>12}{r['pixels']:>9.3f}{r['scratch']:>9.3f}{r['probe']:>9.3f}{r['finetune']:>10.3f}")
+
+    elif args.command == "experiment":
+        from .experiment import run, to_markdown
+
+        md = to_markdown(*run())
+        if args.write:
+            out = Path(__file__).resolve().parent.parent / "docs" / "results.md"
+            out.parent.mkdir(exist_ok=True)
+            out.write_text(md, encoding="utf-8")
+            print(f"wrote {out}")
+        print(md)
     return 0
 
 
